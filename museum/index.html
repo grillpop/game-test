@@ -76,7 +76,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m5';
+const GAME_VERSION = '2026.12.22-m6';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -111,7 +111,8 @@ const FLYER_MAXW = 2.3;    // 横長のフライヤーの幅の上限(m)
 const FLYER_Y = 1.9;       // フライヤーの中心の高さ
 const EYE = 1.6;           // 目の高さ
 const SPEED = 3.5;         // 歩く速さ
-const TURN = 2.7;          // スマホで横になぞったときの向きを変える速さ(1秒あたり)
+const TURN = 2.7; 
+const RUN = 2.3;           // いっぱいに前へ倒したときの走る速さ(歩く速さの何倍か)         // スマホで横になぞったときの向きを変える速さ(1秒あたり)
 // =============================
 
 const $ = (id) => document.getElementById(id);
@@ -125,8 +126,8 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 $('how').innerHTML = isTouch
-  ? '上下になぞる … 前へ・うしろへ<br>左右になぞる … 左・右を向く<br>フライヤーをタップ … 大きく見る'
-  : 'WASD・矢印キー … 歩く<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
+  ? '上下になぞる … 前へ・うしろへ(大きく前で走る)<br>左右になぞる … 左・右を向く<br>フライヤーをタップ … 大きく見る'
+  : 'WASD・矢印キー … 歩く(Shift で走る)<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
 
 // ---------- 仮のフライヤー ----------
 const SAMPLE_VENUES = ['下北沢 SHELTER', '新宿 LOFT', '渋谷 O-Crest', '高円寺 HIGH', '名古屋 CLUB QUATTRO', '大阪 心斎橋 JANUS',
@@ -407,7 +408,7 @@ const benches = [];
 }
 
 // ---------- 歩く・見回す ----------
-const player = { x: 0, z: Z0 - 1.6, yaw: 0, pitch: -0.02, bob: 0 };
+const player = { x: 0, z: Z0 - 1.6, yaw: 0, pitch: -0.02, bob: 0, run: 0 };
 const keys = {};
 const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
 const look = { id: null, lx: 0, ly: 0, sx: 0, sy: 0, t: 0, moved: 0 };
@@ -443,11 +444,17 @@ canvas.addEventListener('touchmove', (e) => {
   for (const t of e.changedTouches) {
     if (t.identifier === stick.id) {
       let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy;
-      const d = Math.hypot(dx, dy), max = 50;
+      const d = Math.hypot(dx, dy), max = 50, far = 100;
       stick.moved = Math.max(stick.moved, d);
+      // 前へ大きく倒す(65px より先)と走る。100px でいちばん速い
+      stick.run = dy < 0 ? Math.max(0, Math.min(1, (-dy - 65) / 35)) : 0;
+      let kx = dx, ky = dy;
+      if (d > far) { kx *= far / d; ky *= far / d; }
       if (d > max) { dx *= max / d; dy *= max / d; }
       stick.dx = dx / max; stick.dy = dy / max;
-      $('stick').firstChild.style.transform = `translate(${dx}px, ${dy}px)`;
+      const knob = $('stick').firstChild;
+      knob.style.transform = `translate(${kx}px, ${ky}px)`;
+      knob.style.background = stick.run > 0 ? '#ff8a2a' : '';
       if (d > 10) markMoved();
     } else if (t.identifier === look.id) moveLook(t.clientX, t.clientY);
   }
@@ -456,7 +463,7 @@ function touchEnd(e) {
   for (const t of e.changedTouches) {
     if (t.identifier === stick.id) {
       if (stick.moved < 10 && performance.now() - stick.t < 400) tapAt(t.clientX, t.clientY);
-      stick.id = null; stick.dx = stick.dy = 0; $('stick').style.display = 'none';
+      stick.id = null; stick.dx = stick.dy = 0; stick.run = 0; $('stick').style.display = 'none';
     } else if (t.identifier === look.id) endLook(t.clientX, t.clientY);
   }
 }
@@ -546,16 +553,21 @@ function step(dt) {
   if (len > 1) { fwd /= len; str /= len; }
   if (len > 0.05) markMoved();
   const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
-  player.x += (-sy * fwd + cy * str) * SPEED * dt;
-  player.z += (-cy * fwd - sy * str) * SPEED * dt;
+  const runWant = fwd > 0.3 ? Math.max(stick.run || 0, (keys.ShiftLeft || keys.ShiftRight) ? 1 : 0) : 0;
+  player.run += (runWant - player.run) * Math.min(1, dt * 5);
+  const spd = SPEED * (1 + (RUN - 1) * player.run);
+  player.x += (-sy * fwd + cy * str) * spd * dt;
+  player.z += (-cy * fwd - sy * str) * spd * dt;
   collide();
-  player.bob += Math.min(len, 1) * dt * 9;
+  player.bob += Math.min(len, 1) * dt * 9 * (1 + 0.6 * player.run);
 }
 
+let baseFov = 70;
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
-  camera.fov = camera.aspect < 1 ? 78 : 65;
+  baseFov = camera.aspect < 1 ? 78 : 65;
+  camera.fov = baseFov;
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
@@ -568,6 +580,8 @@ function frame(now) {
     step(dt);
     camera.position.set(player.x, EYE + Math.sin(player.bob) * 0.025, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0);
+    const fov = baseFov + 7 * player.run;   // 走ると少し広く見える
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     renderer.render(scene, camera);
   } catch (e) { reportError(e); }
 }
