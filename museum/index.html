@@ -89,7 +89,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m11';
+const GAME_VERSION = '2026.12.22-m12';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -463,8 +463,10 @@ function startLook(id, x, y) { Object.assign(look, { id, lx: x, ly: y, sx: x, sy
 function moveLook(x, y) {
   const dx = x - look.lx, dy = y - look.ly; look.lx = x; look.ly = y;
   look.moved = Math.max(look.moved, Math.hypot(x - look.sx, y - look.sy));
-  // 景色をつかんで動かす向き(左へドラッグ → 右を向く、上へ → 下を向く)
-  player.yaw += dx * LOOK_SPEED; player.pitch += dy * LOOK_SPEED;
+  // PC のマウスは景色をつかむ向き(左へドラッグ → 右を向く、上へ → 下を向く)。
+  // スマホの指は向きたい方へなぞる向き(右へ → 右を向く、上へ → 上を向く。スマホのゲームと同じ)
+  const k = look.id === 'm' ? 1 : -1;
+  player.yaw += k * dx * LOOK_SPEED; player.pitch += k * dy * LOOK_SPEED;
   player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch));
   if (look.moved > 10) markMoved();
 }
