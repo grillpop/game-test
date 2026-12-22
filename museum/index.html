@@ -76,7 +76,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m3';
+const GAME_VERSION = '2026.12.22-m4';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -105,10 +105,10 @@ const SAMPLE_COUNT = 14;
 
 const HALL_W = 7.2;        // 部屋の幅
 const HALL_H = 4.4;        // 天井の高さ
-const SPACING = 3.3;       // フライヤーの間隔
-const FLYER_H = 1.55;      // フライヤーの高さの上限(m)
-const FLYER_MAXW = 1.75;   // 横長のフライヤーの幅の上限(m)
-const FLYER_Y = 1.72;      // フライヤーの中心の高さ
+const SPACING = 4.0;       // フライヤーの間隔
+const FLYER_H = 2.0;       // フライヤーの高さの上限(m)
+const FLYER_MAXW = 2.3;    // 横長のフライヤーの幅の上限(m)
+const FLYER_Y = 1.9;       // フライヤーの中心の高さ
 const EYE = 1.6;           // 目の高さ
 const SPEED = 2.4;         // 歩く速さ
 const TURN = 1.9;          // スマホで横になぞったときの向きを変える速さ(1秒あたり)
@@ -312,7 +312,7 @@ function buildFlyer(f) {
   scene.add(grp);
   f.group = grp;
   // 壁の光
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.3), glowMat);
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 4.2), glowMat);
   glow.position.set(0, 0.25, 0.006); grp.add(glow);
   // 床の光
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), poolMat);
@@ -328,7 +328,7 @@ function buildFlyer(f) {
 
   const place = (tex, aspect) => {
     const h = Math.min(FLYER_H, FLYER_MAXW / aspect), w = h * aspect;
-    const pad = 0.09, frame = 0.05;
+    const pad = 0.11, frame = 0.06;
     const fr = new THREE.Mesh(new THREE.BoxGeometry(w + pad * 2 + frame * 2, h + pad * 2 + frame * 2, 0.05), frameMat);
     fr.position.z = 0.03; grp.add(fr);
     const mt = new THREE.Mesh(new THREE.PlaneGeometry(w + pad * 2, h + pad * 2), matMat);
@@ -338,8 +338,8 @@ function buildFlyer(f) {
     pic.userData.index = f.index; fr.userData.index = f.index;
     clickables.push(pic, fr);
     // 札
-    const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.242), new THREE.MeshBasicMaterial({ map: captionTex(f), color: '#d8d4cc', toneMapped: false }));
-    cap.position.set(w / 2 + pad + frame + 0.42, -h / 2 + 0.2, 0.012); grp.add(cap);
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.305), new THREE.MeshBasicMaterial({ map: captionTex(f), color: '#d8d4cc', toneMapped: false }));
+    cap.position.set(w / 2 + pad + frame + 0.52, -h / 2 + 0.24, 0.012); grp.add(cap);
     f.aspect = aspect;
     loaded++; setLoad();
   };
