@@ -89,7 +89,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m12';
+const GAME_VERSION = '2026.12.22-m13';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -118,7 +118,7 @@ const SAMPLE_COUNT = 14;
 
 // 壁いっぱいにプリントするモノクロ写真(museum/photos/。左の壁の手前から奥 → 右の壁の手前から奥の順に使う)
 const PHOTOS = ['01','02','03','04','05','06','07','08','09','10','11','12'].map((n) => `photos/${n}.jpg`);
-const PHOTO_TONE = '#9a958c';   // 写真の明るさ(暗いほどフライヤーが目立つ)
+const PHOTO_TONE = '#a8a298';   // 写真の明るさ(暗いほどフライヤーが目立つ)
 
 const HALL_W = 7.2;        // 部屋の幅
 const HALL_H = 4.4;        // 天井の高さ
@@ -190,12 +190,12 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0d0c0b');
-scene.fog = new THREE.Fog('#0d0c0b', 14, 46);
+scene.fog = new THREE.Fog('#1a1815', 40, 110);   // 奥の壁まで明るく見えるよう、霧はごく弱く
 const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
 camera.rotation.order = 'YXZ';
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
-scene.add(new THREE.HemisphereLight('#fff6e8', '#3a3025', 1.1));
+scene.add(new THREE.HemisphereLight('#fff6e8', '#4a4035', 1.35));
 const dir = new THREE.DirectionalLight('#ffffff', 0.5); dir.position.set(2, 6, 3); scene.add(dir);
 
 function canvasTex(c, repeat) {
@@ -253,7 +253,7 @@ const floorTex = canvasTex(woodCanvas(), [HALL_W / 4, HALL_L / 4]);
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_L),
   new THREE.MeshStandardMaterial({ map: floorTex, roughness: .55, metalness: .05 }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, Z0 - HALL_L / 2); scene.add(floor);
-const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_L), new THREE.MeshLambertMaterial({ color: '#4a4541' }));
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_L), new THREE.MeshLambertMaterial({ color: '#8a837a' }));
 ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HALL_H, Z0 - HALL_L / 2); scene.add(ceil);
 function wall(w, x, z, ry) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HALL_H), wallMat);
@@ -279,7 +279,7 @@ for (const s of [-1, 1]) {
   [-1, 1].forEach((side, si) => {
     for (let i = 0; i < n; i++) {
       const src = PHOTOS[(si * n + i) % PHOTOS.length];
-      const mat = new THREE.MeshLambertMaterial({ color: PHOTO_TONE, transparent: true, opacity: 0 });
+      const mat = new THREE.MeshBasicMaterial({ color: PHOTO_TONE, transparent: true, opacity: 0 });   // 照明に左右されず、奥まで同じ明るさ
       const m = new THREE.Mesh(photoGeo, mat);
       m.position.set(side * (HALL_W / 2 - 0.003), 0.12 + ph / 2, Z0 - pw * (i + 0.5));
       m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
