@@ -85,7 +85,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m9';
+const GAME_VERSION = '2026.12.22-m10';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -111,6 +111,10 @@ const FLYERS = [
   { img: 'flyers/1206.jpg', date: '2026.12.06 SUN', venue: "早稲田 ZONE-B", title: "STEP WISE vol.2" },
 ];
 const SAMPLE_COUNT = 14;
+
+// 壁いっぱいにプリントするモノクロ写真(museum/photos/。左の壁の手前から奥 → 右の壁の手前から奥の順に使う)
+const PHOTOS = ['01','02','03','04','05','06','07','08','09','10','11','12'].map((n) => `photos/${n}.jpg`);
+const PHOTO_TONE = '#9a958c';   // 写真の明るさ(暗いほどフライヤーが目立つ)
 
 const HALL_W = 7.2;        // 部屋の幅
 const HALL_H = 4.4;        // 天井の高さ
@@ -261,6 +265,31 @@ const baseMat = new THREE.MeshLambertMaterial({ color: '#1b1a18' });
 for (const s of [-1, 1]) {
   const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, HALL_L), baseMat);
   b.position.set(s * (HALL_W / 2 - 0.02), 0.06, Z0 - HALL_L / 2); scene.add(b);
+}
+// 壁いっぱいのモノクロ写真(左右の壁に、床から天井まで。フライヤーが目立つよう暗めにする)
+{
+  const photoLoader = new THREE.TextureLoader();
+  const ph = HALL_H - 0.12;                               // はばきの上から天井まで
+  const n = Math.max(1, Math.round(HALL_L / 6.6));        // 1つの壁に何枚並べるか
+  const pw = HALL_L / n;
+  const photoGeo = new THREE.PlaneGeometry(pw, ph);
+  [-1, 1].forEach((side, si) => {
+    for (let i = 0; i < n; i++) {
+      const src = PHOTOS[(si * n + i) % PHOTOS.length];
+      const mat = new THREE.MeshLambertMaterial({ color: PHOTO_TONE, transparent: true, opacity: 0 });
+      const m = new THREE.Mesh(photoGeo, mat);
+      m.position.set(side * (HALL_W / 2 - 0.003), 0.12 + ph / 2, Z0 - pw * (i + 0.5));
+      m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+      scene.add(m);
+      photoLoader.load(src, (t) => {
+        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+        const want = pw / ph, have = t.image.width / t.image.height;   // はみ出すぶんを切る
+        if (have > want) { t.repeat.x = want / have; t.offset.x = (1 - t.repeat.x) / 2; }
+        else { t.repeat.y = have / want; t.offset.y = (1 - t.repeat.y) / 2; }
+        mat.map = t; mat.opacity = 1; mat.transparent = false; mat.needsUpdate = true;
+      });
+    }
+  });
 }
 // 天井のライトのレール
 const railMat = new THREE.MeshLambertMaterial({ color: '#111' });
