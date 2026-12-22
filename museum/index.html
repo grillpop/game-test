@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>yellow gang 2026 LIVE FLYER MUSEUM</title>
+<meta name="description" content="yellow gang が2026年に出演したライブのフライヤーを、3Dのミュージアムで見て回れます。">
+<meta property="og:title" content="yellow gang 2026 LIVE FLYER MUSEUM">
+<meta property="og:description" content="yellow gang が2026年に出演したライブのフライヤーを、3Dのミュージアムで見て回れます。">
+<meta name="theme-color" content="#111">
+<style>
+  html, body { margin: 0; height: 100%; background: #111; overflow: hidden; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    font-family: -apple-system, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif; color: #fff; }
+  canvas#view { display: block; width: 100%; height: 100%; }
+  #ver { position: fixed; left: 8px; bottom: calc(6px + env(safe-area-inset-bottom)); font-size: 10px; opacity: .45; pointer-events: none; }
+  #hint { position: fixed; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); text-align: center;
+    font-size: 13px; line-height: 1.7; pointer-events: none; transition: opacity .8s; text-shadow: 0 1px 4px #000; }
+  #hint b { color: #ffd84a; font-weight: 700; }
+  #stick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%;
+    border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); pointer-events: none; display: none; }
+  #stick i { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%;
+    background: rgba(255,216,74,.8); }
+  /* 入口の画面 */
+  #intro { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(ellipse at center, #2a2614 0%, #0b0b0b 70%); z-index: 10; text-align: center; padding: 24px; box-sizing: border-box; transition: opacity .6s; }
+  #intro .band { font-size: 46px; font-weight: 900; letter-spacing: .02em; color: #ffd84a; line-height: 1; }
+  #intro .sub { margin-top: 12px; font-size: 14px; letter-spacing: .3em; opacity: .85; }
+  #intro .how { margin-top: 34px; font-size: 13px; line-height: 2; opacity: .8; }
+  #intro button { margin-top: 30px; font: inherit; font-size: 17px; font-weight: 700; letter-spacing: .2em; color: #111; background: #ffd84a;
+    border: 0; border-radius: 999px; padding: 14px 46px; cursor: pointer; }
+  #intro button:disabled { opacity: .4; }
+  #load { margin-top: 12px; font-size: 11px; opacity: .6; height: 14px; }
+  /* フライヤーを大きく見る */
+  #viewer { position: fixed; inset: 0; background: rgba(0,0,0,.97); z-index: 20; display: none; flex-direction: column;
+    align-items: center; justify-content: center; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); box-sizing: border-box; }
+  #viewer.on { display: flex; }
+  #viewer img { max-width: 100%; max-height: calc(100% - 110px); object-fit: contain; box-shadow: 0 6px 30px rgba(0,0,0,.6); }
+  #viewer .info { margin-top: 14px; text-align: center; line-height: 1.6; }
+  #viewer .info .d { font-size: 18px; font-weight: 800; color: #ffd84a; }
+  #viewer .info .v { font-size: 14px; }
+  #viewer .info .w { font-size: 12px; opacity: .7; }
+  #viewer .btn { position: absolute; background: rgba(255,255,255,.12); color: #fff; border: 0; font-size: 22px; width: 44px; height: 44px;
+    border-radius: 50%; cursor: pointer; }
+  #v-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
+  #v-prev { left: 8px; top: 50%; }
+  #v-next { right: 8px; top: 50%; }
+  #err { position: fixed; left: 8px; right: 8px; bottom: 30px; background: rgba(160,0,0,.9); border: 2px solid #f66; color: #fff;
+    font-size: 11px; padding: 8px; white-space: pre-wrap; display: none; z-index: 99; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="stick"><i></i></div>
+<div id="hint"></div>
+<div id="ver"></div>
+
+<div id="intro">
+  <div class="band">yellow gang</div>
+  <div class="sub">2026 LIVE FLYER MUSEUM</div>
+  <div class="how" id="how"></div>
+  <button id="enter" disabled>ENTER</button>
+  <div id="load"></div>
+</div>
+
+<div id="viewer">
+  <img id="v-img" alt="">
+  <div class="info"><div class="d" id="v-d"></div><div class="v" id="v-v"></div><div class="w" id="v-w"></div></div>
+  <button class="btn" id="v-close">✕</button>
+  <button class="btn" id="v-prev">‹</button>
+  <button class="btn" id="v-next">›</button>
+</div>
+<div id="err"></div>
+
+<script type="module">
+import * as THREE from '../vendor/three.module.min.js';
+
+// ============ 設定 ============
+const GAME_VERSION = '2026.12.22-m1';
+
+// フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
+// date・venue・with(共演など)は、説明に出す文字。空でもよい。
+// 一覧が空のあいだは、仮のフライヤー(サンプル)を並べる。
+const FLYERS = [
+  // { img: 'flyers/2026-01-12.jpg', date: '2026.01.12', venue: '下北沢 ○○', with: 'w/ ○○ / ○○' },
+];
+const SAMPLE_COUNT = 14;
+
+const HALL_W = 7.2;        // 部屋の幅
+const HALL_H = 4.4;        // 天井の高さ
+const SPACING = 3.3;       // フライヤーの間隔
+const FLYER_H = 1.55;      // フライヤーの高さ(m)
+const FLYER_Y = 1.72;      // フライヤーの中心の高さ
+const EYE = 1.6;           // 目の高さ
+const SPEED = 2.4;         // 歩く速さ
+// =============================
+
+const $ = (id) => document.getElementById(id);
+$('ver').textContent = '🖼 v' + GAME_VERSION;
+function reportError(e) {
+  const el = $('err'); el.style.display = 'block';
+  el.textContent += (e && (e.stack || e.message) || String(e)) + '\n';
+}
+window.addEventListener('error', (e) => reportError(e.error || e.message));
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
+
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+$('how').innerHTML = isTouch
+  ? '左側をなぞる … 歩く<br>右側をなぞる … 見回す<br>フライヤーをタップ … 大きく見る'
+  : 'WASD・矢印キー … 歩く<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
+
+// ---------- 仮のフライヤー ----------
+const SAMPLE_VENUES = ['下北沢 SHELTER', '新宿 LOFT', '渋谷 O-Crest', '高円寺 HIGH', '名古屋 CLUB QUATTRO', '大阪 心斎橋 JANUS',
+  '京都 磔磔', '横浜 BAYSIS', '仙台 enn 2nd', '福岡 graf', '吉祥寺 WARP', '池袋 Adm', '札幌 SPiCE', '代官山 UNIT'];
+const SAMPLE_COLORS = [['#ffd84a', '#1a1a1a'], ['#e8453c', '#fff3d6'], ['#1f3a8a', '#ffd84a'], ['#111', '#ffd84a'], ['#f1ece0', '#d1342b'],
+  ['#2f7d5b', '#fff'], ['#ff8fb1', '#2a1a40'], ['#6b4bd6', '#ffe36e']];
+function sampleFlyers() {
+  const out = [];
+  for (let i = 0; i < SAMPLE_COUNT; i++) {
+    const m = Math.min(12, 1 + Math.floor(i * 12 / SAMPLE_COUNT));
+    const d = 3 + ((i * 7) % 25);
+    out.push({ sample: true, date: `2026.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`,
+      venue: SAMPLE_VENUES[i % SAMPLE_VENUES.length] + '(サンプル)', with: 'w/ ○○○○ / ○○○○ / ○○○○', colors: SAMPLE_COLORS[i % SAMPLE_COLORS.length] });
+  }
+  return out;
+}
+function drawSample(f, i) {
+  const c = document.createElement('canvas'); c.width = 740; c.height = 1046;
+  const g = c.getContext('2d');
+  const [bg, fg] = f.colors;
+  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+  // かざり
+  g.save(); g.globalAlpha = .18; g.fillStyle = fg;
+  for (let k = 0; k < 9; k++) {
+    const r = 60 + ((i * 37 + k * 53) % 220);
+    g.beginPath(); g.arc((i * 97 + k * 131) % 740, (i * 59 + k * 211) % 1046, r, 0, Math.PI * 2); g.fill();
+  }
+  g.restore();
+  g.fillStyle = fg; g.textAlign = 'center';
+  g.font = '900 112px -apple-system, "Hiragino Sans", sans-serif';
+  g.save(); g.translate(370, 330); g.rotate(-0.08 + (i % 3) * 0.06);
+  g.fillText('yellow', 0, 0); g.fillText('gang', 0, 112); g.restore();
+  g.font = '800 64px -apple-system, sans-serif'; g.fillText(f.date, 370, 640);
+  g.font = '700 40px "Hiragino Sans", sans-serif'; g.fillText(f.venue.replace('(サンプル)', ''), 370, 710);
+  g.font = '500 30px "Hiragino Sans", sans-serif'; g.fillText('OPEN 18:30 / START 19:00', 370, 790);
+  g.fillText(f.with, 370, 845);
+  g.font = '900 34px sans-serif'; g.globalAlpha = .55; g.fillText('SAMPLE FLYER', 370, 990);
+  return c;
+}
+
+// ---------- 3D ----------
+const canvas = $('view');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0d0c0b');
+scene.fog = new THREE.Fog('#0d0c0b', 14, 46);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
+camera.rotation.order = 'YXZ';
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+scene.add(new THREE.HemisphereLight('#fff6e8', '#3a3025', 1.1));
+const dir = new THREE.DirectionalLight('#ffffff', 0.5); dir.position.set(2, 6, 3); scene.add(dir);
+
+function canvasTex(c, repeat) {
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+function noiseCanvas(w, h, base, amt) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, w, h);
+  const img = g.getImageData(0, 0, w, h);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const n = (Math.random() - .5) * amt;
+    img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
+  }
+  g.putImageData(img, 0, 0); return c;
+}
+function woodCanvas() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const g = c.getContext('2d');
+  const tones = ['#4a3424', '#523a28', '#45301f', '#5a402b', '#4e3624'];
+  for (let r = 0; r < 8; r++) {
+    let x = (r % 2) * -128;
+    while (x < 512) {
+      const w = 256;
+      g.fillStyle = tones[(r * 3 + Math.floor(x / 97 + 7)) % tones.length];
+      g.fillRect(x, r * 64, w, 64);
+      g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 2; g.strokeRect(x, r * 64, w, 64);
+      g.strokeStyle = 'rgba(255,220,170,.05)'; g.lineWidth = 1;
+      for (let k = 0; k < 6; k++) { g.beginPath(); const yy = r * 64 + 6 + k * 10 + Math.random() * 4; g.moveTo(x, yy); g.bezierCurveTo(x + 80, yy + 3, x + 170, yy - 3, x + w, yy); g.stroke(); }
+      x += w;
+    }
+  }
+  return c;
+}
+
+// フライヤーの並び: 左の壁を奥へ → 右の壁を手前へ(歩いて一周すると古い順)
+let flyers = FLYERS.length ? FLYERS.map((f) => ({ ...f })) : sampleFlyers();
+const N = flyers.length;
+const nLeft = Math.ceil(N / 2), nRight = N - nLeft;
+const Z0 = 0;                                   // 入口の壁
+const firstZ = -3.4;
+const HALL_L = 3.4 + Math.max(nLeft, 1) * SPACING + 2.4;
+const ZEND = Z0 - HALL_L;
+flyers.forEach((f, i) => {
+  if (i < nLeft) { f.side = -1; f.z = firstZ - i * SPACING; }
+  else { const k = i - nLeft; f.side = 1; f.z = firstZ - (nLeft - 1 - k) * SPACING - (nLeft > nRight ? SPACING / 2 : 0); }
+  f.index = i;
+});
+
+// 部屋
+const wallMat = new THREE.MeshLambertMaterial({ map: canvasTex(noiseCanvas(256, 256, '#cfc9bf', 10), [6, 2]), color: '#c9c3b8' });
+const floorTex = canvasTex(woodCanvas(), [HALL_W / 4, HALL_L / 4]);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_L),
+  new THREE.MeshStandardMaterial({ map: floorTex, roughness: .55, metalness: .05 }));
+floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, Z0 - HALL_L / 2); scene.add(floor);
+const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HALL_W, HALL_L), new THREE.MeshLambertMaterial({ color: '#4a4541' }));
+ceil.rotation.x = Math.PI / 2; ceil.position.set(0, HALL_H, Z0 - HALL_L / 2); scene.add(ceil);
+function wall(w, x, z, ry) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, HALL_H), wallMat);
+  m.position.set(x, HALL_H / 2, z); m.rotation.y = ry; scene.add(m); return m;
+}
+wall(HALL_L, -HALL_W / 2, Z0 - HALL_L / 2, Math.PI / 2);
+wall(HALL_L, HALL_W / 2, Z0 - HALL_L / 2, -Math.PI / 2);
+wall(HALL_W, 0, ZEND, 0);
+wall(HALL_W, 0, Z0, Math.PI);
+// はばき(壁の下の黒い帯)
+const baseMat = new THREE.MeshLambertMaterial({ color: '#1b1a18' });
+for (const s of [-1, 1]) {
+  const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, HALL_L), baseMat);
+  b.position.set(s * (HALL_W / 2 - 0.02), 0.06, Z0 - HALL_L / 2); scene.add(b);
+}
+// 天井のライトのレール
+const railMat = new THREE.MeshLambertMaterial({ color: '#111' });
+for (const s of [-1, 1]) {
+  const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, HALL_L - 1), railMat);
+  r.position.set(s * (HALL_W / 2 - 1.3), HALL_H - 0.03, Z0 - HALL_L / 2); scene.add(r);
+}
+
+// スポットライトの光(壁に当たった明るい丸。本物の光は重いので絵で描く)
+function glowCanvas(inner, outer) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, inner); gr.addColorStop(.55, outer); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256); return c;
+}
+const glowTex = canvasTex(glowCanvas('rgba(255,236,200,.75)', 'rgba(255,220,170,.22)'));
+const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+const poolMat = new THREE.MeshBasicMaterial({ map: canvasTex(glowCanvas('rgba(255,230,190,.28)', 'rgba(255,220,170,.08)')),
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+const lampMat = new THREE.MeshLambertMaterial({ color: '#1a1a1a' });
+const lampFaceMat = new THREE.MeshBasicMaterial({ color: '#fff3d8' });
+const lampGeo = new THREE.CylinderGeometry(0.07, 0.09, 0.22, 12);
+const lampFaceGeo = new THREE.CircleGeometry(0.075, 12);
+
+// 説明の札
+function captionTex(f) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 200;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 512, 200);
+  g.fillStyle = '#1a1a1a'; g.textAlign = 'left';
+  g.font = '800 30px -apple-system, sans-serif'; g.fillText(String(f.index + 1).padStart(2, '0'), 28, 52);
+  g.font = '800 44px -apple-system, sans-serif'; g.fillText(f.date || '', 90, 54);
+  g.font = '700 30px "Hiragino Sans", sans-serif'; fitText(g, f.venue || '', 28, 110, 456);
+  g.font = '500 22px "Hiragino Sans", sans-serif'; g.fillStyle = '#555'; fitText(g, f.with || '', 28, 158, 456);
+  return canvasTex(c);
+}
+function fitText(g, s, x, y, max) {
+  const w = g.measureText(s).width;
+  if (w > max) { g.save(); g.translate(x, y); g.scale(max / w, 1); g.fillText(s, 0, 0); g.restore(); }
+  else g.fillText(s, x, y);
+}
+
+const frameMat = new THREE.MeshLambertMaterial({ color: '#141414' });
+const matMat = new THREE.MeshBasicMaterial({ color: '#e6e2da', toneMapped: false });
+const clickables = [];
+const loader = new THREE.TextureLoader();
+let loaded = 0;
+function setLoad() {
+  $('load').textContent = loaded < N ? `読み込み中… ${loaded}/${N}` : '';
+  $('enter').disabled = loaded < N;
+}
+
+function buildFlyer(f) {
+  const grp = new THREE.Group();
+  const x = f.side * (HALL_W / 2);
+  grp.position.set(x, FLYER_Y, f.z);
+  grp.rotation.y = f.side < 0 ? Math.PI / 2 : -Math.PI / 2;
+  scene.add(grp);
+  f.group = grp;
+  // 壁の光
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 3.3), glowMat);
+  glow.position.set(0, 0.25, 0.006); grp.add(glow);
+  // 床の光
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), poolMat);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(f.side * -(1.0) + x, 0.004, f.z);
+  pool.rotation.z = 0; scene.add(pool);
+  // ライト本体(天井のレールから)
+  const lamp = new THREE.Mesh(lampGeo, lampMat);
+  const lx = f.side * (HALL_W / 2 - 1.3);
+  lamp.position.set(lx, HALL_H - 0.22, f.z);
+  lamp.rotation.z = f.side * 0.75; scene.add(lamp);
+  const face = new THREE.Mesh(lampFaceGeo, lampFaceMat);
+  face.position.set(0, -0.111, 0); face.rotation.x = Math.PI / 2; lamp.add(face);
+
+  const place = (tex, aspect) => {
+    const h = FLYER_H, w = h * aspect;
+    const pad = 0.09, frame = 0.05;
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(w + pad * 2 + frame * 2, h + pad * 2 + frame * 2, 0.05), frameMat);
+    fr.position.z = 0.03; grp.add(fr);
+    const mt = new THREE.Mesh(new THREE.PlaneGeometry(w + pad * 2, h + pad * 2), matMat);
+    mt.position.z = 0.056; grp.add(mt);
+    const pic = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+    pic.position.z = 0.058; grp.add(pic);
+    pic.userData.index = f.index; fr.userData.index = f.index;
+    clickables.push(pic, fr);
+    // 札
+    const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.242), new THREE.MeshBasicMaterial({ map: captionTex(f), color: '#d8d4cc', toneMapped: false }));
+    cap.position.set(w / 2 + pad + frame + 0.42, -h / 2 + 0.2, 0.012); grp.add(cap);
+    f.aspect = aspect;
+    loaded++; setLoad();
+  };
+  if (f.sample) {
+    const c = drawSample(f, f.index);
+    f.url = c.toDataURL('image/jpeg', .85);
+    place(canvasTex(c), c.width / c.height);
+  } else {
+    f.url = f.img;
+    loader.load(f.img, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+      place(t, t.image.width / t.image.height);
+    }, undefined, () => {
+      const c = document.createElement('canvas'); c.width = 400; c.height = 566;
+      const g = c.getContext('2d'); g.fillStyle = '#333'; g.fillRect(0, 0, 400, 566);
+      g.fillStyle = '#fff'; g.font = '24px sans-serif'; g.textAlign = 'center'; g.fillText('画像が読めません', 200, 283);
+      g.font = '16px sans-serif'; g.fillText(f.img, 200, 320);
+      place(canvasTex(c), 400 / 566);
+    });
+  }
+}
+flyers.forEach(buildFlyer);
+setLoad();
+
+// 奥の壁: タイトル
+function titleCanvas(lines) {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+  const g = c.getContext('2d'); g.textAlign = 'center';
+  for (const l of lines) { g.font = l.font; g.fillStyle = l.color; g.fillText(l.text, 512, l.y); }
+  return c;
+}
+{
+  const t = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 2.8), new THREE.MeshBasicMaterial({
+    map: canvasTex(titleCanvas([
+      { text: 'yellow gang', font: '900 170px -apple-system, "Hiragino Sans", sans-serif', color: '#e8b400', y: 230 },
+      { text: 'LIVE 2026', font: '800 76px -apple-system, sans-serif', color: '#2a2622', y: 340 },
+      { text: `FLYER MUSEUM ・ ${N} SHOWS`, font: '600 36px -apple-system, sans-serif', color: '#6a645c', y: 410 },
+    ])), transparent: true, toneMapped: false }));
+  t.position.set(0, 2.3, ZEND + 0.01); scene.add(t);
+  const g2 = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.4), glowMat);
+  g2.position.set(0, 2.2, ZEND + 0.005); scene.add(g2);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({
+    map: canvasTex(titleCanvas([
+      { text: 'THANK YOU', font: '900 120px -apple-system, sans-serif', color: '#2a2622', y: 230 },
+      { text: 'see you at the next show', font: '500 46px -apple-system, sans-serif', color: '#6a645c', y: 310 },
+      { text: 'yellow gang', font: '900 60px -apple-system, sans-serif', color: '#e8b400', y: 400 },
+    ])), transparent: true, toneMapped: false }));
+  back.position.set(0, 2.3, Z0 - 0.01); back.rotation.y = Math.PI; scene.add(back);
+}
+
+// ベンチ(部屋のまん中に何台か)
+const benches = [];
+{
+  const seatMat = new THREE.MeshStandardMaterial({ color: '#6b5038', roughness: .6 });
+  const legMat = new THREE.MeshLambertMaterial({ color: '#111' });
+  const count = Math.max(1, Math.floor((HALL_L - 6) / 9));
+  for (let i = 0; i < count; i++) {
+    const z = Z0 - HALL_L * (i + 1) / (count + 1);
+    const b = new THREE.Group(); b.position.set(0, 0, z);
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 2.0), seatMat); seat.position.y = 0.44; b.add(seat);
+    for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.4, 0.06), legMat); l.position.set(0, 0.2, s * 0.85); b.add(l); }
+    scene.add(b);
+    benches.push({ x: 0, z, hw: 0.28 + 0.25, hd: 1.0 + 0.25 });
+  }
+}
+
+// ---------- 歩く・見回す ----------
+const player = { x: 0, z: Z0 - 1.6, yaw: 0, pitch: -0.02, bob: 0 };
+const keys = {};
+const stick = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 };
+const look = { id: null, lx: 0, ly: 0, sx: 0, sy: 0, t: 0, moved: 0 };
+let started = false, viewerOpen = false, everMoved = false;
+const LOOK_SPEED = 0.0055;
+
+addEventListener('keydown', (e) => { keys[e.code] = true; if (viewerOpen) { if (e.code === 'Escape') closeViewer(); if (e.code === 'ArrowRight') stepViewer(1); if (e.code === 'ArrowLeft') stepViewer(-1); } });
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function startLook(id, x, y) { Object.assign(look, { id, lx: x, ly: y, sx: x, sy: y, t: performance.now(), moved: 0 }); }
+function moveLook(x, y) {
+  const dx = x - look.lx, dy = y - look.ly; look.lx = x; look.ly = y;
+  look.moved = Math.max(look.moved, Math.hypot(x - look.sx, y - look.sy));
+  player.yaw -= dx * LOOK_SPEED; player.pitch -= dy * LOOK_SPEED;
+  player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch));
+  if (look.moved > 10) markMoved();
+}
+function endLook(x, y) {
+  if (look.moved < 10 && performance.now() - look.t < 400) tapAt(x, y);
+  look.id = null;
+}
+canvas.addEventListener('touchstart', (e) => {
+  e.preventDefault(); if (!started || viewerOpen) return;
+  for (const t of e.changedTouches) {
+    if (t.clientX < innerWidth / 2 && stick.id === null) {
+      Object.assign(stick, { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0, t: performance.now(), moved: 0 });
+      const s = $('stick'); s.style.left = t.clientX + 'px'; s.style.top = t.clientY + 'px'; s.style.display = 'block'; s.firstChild.style.transform = '';
+    } else if (look.id === null) startLook(t.identifier, t.clientX, t.clientY);
+  }
+}, { passive: false });
+canvas.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier === stick.id) {
+      let dx = t.clientX - stick.ox, dy = t.clientY - stick.oy;
+      const d = Math.hypot(dx, dy), max = 50;
+      stick.moved = Math.max(stick.moved, d);
+      if (d > max) { dx *= max / d; dy *= max / d; }
+      stick.dx = dx / max; stick.dy = dy / max;
+      $('stick').firstChild.style.transform = `translate(${dx}px, ${dy}px)`;
+      if (d > 10) markMoved();
+    } else if (t.identifier === look.id) moveLook(t.clientX, t.clientY);
+  }
+}, { passive: false });
+function touchEnd(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier === stick.id) {
+      if (stick.moved < 10 && performance.now() - stick.t < 400) tapAt(t.clientX, t.clientY);
+      stick.id = null; stick.dx = stick.dy = 0; $('stick').style.display = 'none';
+    } else if (t.identifier === look.id) endLook(t.clientX, t.clientY);
+  }
+}
+canvas.addEventListener('touchend', touchEnd);
+canvas.addEventListener('touchcancel', touchEnd);
+// マウス
+canvas.addEventListener('mousedown', (e) => { if (!started || viewerOpen) return; startLook('m', e.clientX, e.clientY); });
+addEventListener('mousemove', (e) => { if (look.id === 'm') moveLook(e.clientX, e.clientY); });
+addEventListener('mouseup', (e) => { if (look.id === 'm') endLook(e.clientX, e.clientY); });
+
+function markMoved() {
+  if (everMoved) return; everMoved = true;
+  setTimeout(() => { $('hint').style.opacity = 0; }, 2500);
+}
+
+// タップでフライヤーを大きく見る
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+function tapAt(x, y) {
+  ndc.set(x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(clickables, false)[0];
+  if (hit && hit.distance < 14) openViewer(hit.object.userData.index);
+}
+let viewIndex = 0;
+function openViewer(i) {
+  viewIndex = (i + N) % N;
+  const f = flyers[viewIndex];
+  $('v-img').src = f.url;
+  $('v-d').textContent = f.date || '';
+  $('v-v').textContent = f.venue || '';
+  $('v-w').textContent = f.with || '';
+  $('viewer').classList.add('on'); viewerOpen = true;
+  stick.id = null; stick.dx = stick.dy = 0; look.id = null; $('stick').style.display = 'none';
+}
+function closeViewer() { $('viewer').classList.remove('on'); viewerOpen = false; }
+function stepViewer(d) { openViewer(viewIndex + d); }
+$('v-close').onclick = closeViewer;
+$('v-prev').onclick = () => stepViewer(-1);
+$('v-next').onclick = () => stepViewer(1);
+$('viewer').addEventListener('click', (e) => { if (e.target.id === 'viewer') closeViewer(); });
+{
+  let sx = 0, sy = 0;
+  $('viewer').addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $('viewer').addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) stepViewer(dx < 0 ? 1 : -1);
+    else if (dy > 80) closeViewer();
+  }, { passive: true });
+}
+
+$('enter').onclick = () => {
+  started = true;
+  $('intro').style.opacity = 0;
+  setTimeout(() => { $('intro').style.display = 'none'; }, 600);
+  $('hint').innerHTML = isTouch
+    ? '<b>左</b>をなぞって歩く ・ <b>右</b>をなぞって見回す<br>フライヤーを<b>タップ</b>で大きく見る'
+    : '<b>WASD</b>で歩く ・ <b>ドラッグ</b>で見回す<br>フライヤーを<b>クリック</b>で大きく見る';
+};
+
+function collide() {
+  const m = 0.45;
+  player.x = Math.max(-HALL_W / 2 + m, Math.min(HALL_W / 2 - m, player.x));
+  player.z = Math.max(ZEND + m, Math.min(Z0 - m, player.z));
+  for (const b of benches) {
+    const dx = player.x - b.x, dz = player.z - b.z;
+    if (Math.abs(dx) < b.hw && Math.abs(dz) < b.hd) {
+      const px = b.hw - Math.abs(dx), pz = b.hd - Math.abs(dz);
+      if (px < pz) player.x = b.x + Math.sign(dx || 1) * b.hw; else player.z = b.z + Math.sign(dz || 1) * b.hd;
+    }
+  }
+}
+
+function step(dt) {
+  if (!started || viewerOpen) return;
+  let fwd = -stick.dy, str = stick.dx;
+  if (keys.KeyW || keys.ArrowUp) fwd += 1;
+  if (keys.KeyS || keys.ArrowDown) fwd -= 1;
+  if (keys.KeyD) str += 1;
+  if (keys.KeyA) str -= 1;
+  if (keys.ArrowLeft) player.yaw += 1.8 * dt;
+  if (keys.ArrowRight) player.yaw -= 1.8 * dt;
+  const len = Math.hypot(fwd, str);
+  if (len > 1) { fwd /= len; str /= len; }
+  if (len > 0.05) markMoved();
+  const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+  player.x += (-sy * fwd + cy * str) * SPEED * dt;
+  player.z += (-cy * fwd - sy * str) * SPEED * dt;
+  collide();
+  player.bob += Math.min(len, 1) * dt * 9;
+}
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 78 : 65;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  try {
+    step(dt);
+    camera.position.set(player.x, EYE + Math.sin(player.bob) * 0.025, player.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+    renderer.render(scene, camera);
+  } catch (e) { reportError(e); }
+}
+requestAnimationFrame(frame);
+
+// 自動テスト用
+window.__museum = {
+  get state() { return { n: N, loaded, started, viewerOpen, viewIndex, player: { ...player }, hallLength: HALL_L, calls: renderer.info.render.calls }; },
+  enter: () => $('enter').onclick(),
+  teleport: (x, z, yaw = player.yaw) => { player.x = x; player.z = z; player.yaw = yaw; collide(); },
+  lookAt: (i) => { const f = flyers[i]; player.x = f.side * (HALL_W / 2 - 2.6); player.z = f.z; player.yaw = f.side < 0 ? Math.PI / 2 : -Math.PI / 2; player.pitch = 0.03; },
+  open: openViewer,
+  close: closeViewer,
+};
+</script>
+</body>
+</html>

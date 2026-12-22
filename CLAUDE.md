@@ -2,11 +2,22 @@
 
 iPhone向けゲーム開発の練習用リポジトリです。今は5つのゲームが入っています。
 
+- 🖼 **yellow gang 2026 LIVE FLYER MUSEUM**(ゲームではないWebページ。オーナーのバンドのフライヤー展示): `museum/` フォルダ。公開ページは https://grillpop.github.io/game-test/museum/
 - 🎸 **バンドのプレイリストゲーム**(いちばん新しい。バンドの販促用): `band/` フォルダ。公開ページは https://grillpop.github.io/game-test/band/
 - ❄️ **雪原開拓(仮)**(いちばん新しいゲーム): `snowfield/` フォルダ。公開ページは https://grillpop.github.io/game-test/snowfield/
 - 🧟 **ZOMBIE DISMANTLER(ゾンビ解体工場)**(寄り道で作った新しいゲーム): `zombie/` フォルダ。公開ページは https://grillpop.github.io/game-test/zombie/
 - 🐤 **ひよこ100万羽**(新しく作っているゲーム): `hiyoko/` フォルダ。公開ページは https://grillpop.github.io/game-test/hiyoko/
 - ⛺ **雪のキャンプ**: ルートの `index.html`(と保管用の `snow-camp-v1/`)。下の「今のゲーム「雪のキャンプ」」を参照。
+
+## yellow gang 2026 LIVE FLYER MUSEUM(`museum/index.html`)
+
+- オーナーの案: オーナーのバンド「yellow gang」が2026年に出演したライブのフライヤーを、3Dのミュージアムに並べて、一人称視点で歩いて見て回れるページ。
+- 技術: ほかのゲームと同じ Three.js(ルートの `vendor/`)。1ファイル。スポットライトは本物の光ではなく、壁と床に明るい丸の絵(`glowMat`・`poolMat`)を重ねている(軽くするため)。
+- 部屋: 細長いギャラリー。フライヤーは左の壁を奥へ → 右の壁を手前へ、の順(一周すると古い順)。奥の壁にタイトル、入口の壁に「THANK YOU」。まん中にベンチ。部屋の長さは枚数で決まる(`HALL_L`)。
+- 操作: iPhone は画面の左半分をなぞると歩く(スティックが出る)、右半分をなぞると見回す。PC は WASD・矢印キーとドラッグ。フライヤーをタップ(クリック)すると大きく見られる画面(`#viewer`。左右のスワイプ・‹ › で前後、下へスワイプか ✕ で閉じる)。
+- フライヤーの一覧はファイルの最初の `FLYERS`(`img`: `flyers/` の画像・`date`・`venue`・`with`)。**空のあいだは仮のフライヤー(サンプル)14枚**を絵で描いて並べる。画像は `museum/flyers/` に置く。
+- 版の番号は `GAME_VERSION`(例: `2026.12.22-m1`。左下に「🖼 v…」)。
+- 自動テスト用に `window.__museum`: `state`・`enter()`・`teleport(x, z, 向き)`・`lookAt(i)`(i 番目のフライヤーの前へ)・`open(i)`・`close()`。
 
 ## バンドのプレイリストゲーム(`band/index.html`)
 
@@ -235,6 +246,7 @@ iPhone向けゲーム開発の練習用リポジトリです。今は5つのゲ�
 - `vendor/three.module.min.js`: 3D表示に使うライブラリ Three.js (r170) です。CDNを使わず、リポジトリに入れています。
 - `vendor/three.LICENSE`: Three.js のライセンス(MIT)です。消さないでください。
 - `snow-camp-v1/`: 第1版の保管用コピー(`index.html` と `vendor/`)。変更しないでください。
+- `museum/index.html`: yellow gang のフライヤーのミュージアム(1ファイル。Three.js はルートの `vendor/` を使う)。フライヤーの画像は `museum/flyers/`。
 - `band/index.html`: バンドのプレイリストゲーム(1ファイル。ライブラリなし)。
 - `snowfield/index.html`: 雪原開拓(仮)(1ファイル。Three.js はルートの `vendor/` を使う)。
 - `zombie/index.html`: ZOMBIE DISMANTLER(1ファイル。Three.js はルートの `vendor/` を使う)。
