@@ -76,20 +76,38 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m1';
+const GAME_VERSION = '2026.12.22-m2';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
-// date・venue・with(共演など)は、説明に出す文字。空でもよい。
+// date・venue・title(イベント名)は、説明に出す文字。空でもよい。
 // 一覧が空のあいだは、仮のフライヤー(サンプル)を並べる。
 const FLYERS = [
-  // { img: 'flyers/2026-01-12.jpg', date: '2026.01.12', venue: '下北沢 ○○', with: 'w/ ○○ / ○○' },
+  { img: 'flyers/0114.jpg', date: '2026.01.14 WED', venue: "中野 MOONSTEP", title: "THE KITTY HAWKS / WESTALL 66 (From Australia)" },
+  { img: 'flyers/0207.jpg', date: '2026.02.07 SAT', venue: "千葉 新松戸 FIREBIRD & Studio PACKS", title: "Big Neighbors Fest 2026" },
+  { img: 'flyers/0221.jpg', date: '2026.02.21 SAT', venue: "HOKAGE", title: "Trash of Acorn pre. \"From Dirty Ground\" -10years party!!-" },
+  { img: 'flyers/0228.jpg', date: '2026.02.28 SAT', venue: "町田 Nutty's", title: "忠太郎presents「百花繚乱 第一章」" },
+  { img: 'flyers/0314.jpg', date: '2026.03.14 SAT', venue: "西荻窪 PitBar", title: "FACE UP TO IT! vol.104" },
+  { img: 'flyers/0418.jpg', date: '2026.04.18 SAT', venue: "武蔵境 STATTO", title: "The Cavitys presents TOO COOL TO PUKE Vol.12" },
+  { img: 'flyers/0425.jpg', date: '2026.04.25 SAT', venue: "取手 Dandelion Cafe", title: "dimensions of chord \"don't forget\" release party" },
+  { img: 'flyers/0628.jpg', date: '2026.06.28 SUN', venue: "吉祥寺 NEPO", title: "酔音 Vol.2" },
+  { img: 'flyers/0704.jpg', date: '2026.07.04 SAT', venue: "千葉 御宿 月の沙漠記念館前広場", title: "WiRELESS VACATION 2026" },
+  { img: 'flyers/0711.jpg', date: '2026.07.11 SAT', venue: "西荻窪 PitBar", title: "MATAMOSKA! JAPAN TOUR 2026" },
+  { img: 'flyers/0802.jpg', date: '2026.08.02 SUN', venue: "つくば PARKDINER", title: "THE SIX DAYS BLUES 2026" },
+  { img: 'flyers/0808.jpg', date: '2026.08.08 SAT', venue: "取手 Dandelion Cafe", title: "JUNK BALL GAME" },
+  { img: 'flyers/0809.jpg', date: '2026.08.09 SUN', venue: "下北沢 SHELTER", title: "CHANGE YOUR CIRCLE" },
+  { img: 'flyers/0919.jpg', date: '2026.09.19 SAT', venue: "中野 MOONSTEP", title: "BAS MEETS BANKSHOT" },
+  { img: 'flyers/1018.jpg', date: '2026.10.18 SUN', venue: "取手 Dandelion Cafe", title: "DIGNIFIED LOTUS vol.5" },
+  { img: 'flyers/1107.jpg', date: '2026.11.07 SAT', venue: "取手 Dandelion Cafe", title: "JUNK BALL GAME" },
+  { img: 'flyers/1121.jpg', date: '2026.11.21 SAT', venue: "下北沢 THREE", title: "DEAD STOCK \"20th Anniversary Gigs\"" },
+  { img: 'flyers/1206.jpg', date: '2026.12.06 SUN', venue: "早稲田 ZONE-B", title: "STEP WISE vol.2" },
 ];
 const SAMPLE_COUNT = 14;
 
 const HALL_W = 7.2;        // 部屋の幅
 const HALL_H = 4.4;        // 天井の高さ
 const SPACING = 3.3;       // フライヤーの間隔
-const FLYER_H = 1.55;      // フライヤーの高さ(m)
+const FLYER_H = 1.55;      // フライヤーの高さの上限(m)
+const FLYER_MAXW = 1.75;   // 横長のフライヤーの幅の上限(m)
 const FLYER_Y = 1.72;      // フライヤーの中心の高さ
 const EYE = 1.6;           // 目の高さ
 const SPEED = 2.4;         // 歩く速さ
@@ -120,7 +138,7 @@ function sampleFlyers() {
     const m = Math.min(12, 1 + Math.floor(i * 12 / SAMPLE_COUNT));
     const d = 3 + ((i * 7) % 25);
     out.push({ sample: true, date: `2026.${String(m).padStart(2, '0')}.${String(d).padStart(2, '0')}`,
-      venue: SAMPLE_VENUES[i % SAMPLE_VENUES.length] + '(サンプル)', with: 'w/ ○○○○ / ○○○○ / ○○○○', colors: SAMPLE_COLORS[i % SAMPLE_COLORS.length] });
+      venue: SAMPLE_VENUES[i % SAMPLE_VENUES.length] + '(サンプル)', title: 'SAMPLE', with: 'w/ ○○○○ / ○○○○ / ○○○○', colors: SAMPLE_COLORS[i % SAMPLE_COLORS.length] });
   }
   return out;
 }
@@ -264,9 +282,9 @@ function captionTex(f) {
   g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 512, 200);
   g.fillStyle = '#1a1a1a'; g.textAlign = 'left';
   g.font = '800 30px -apple-system, sans-serif'; g.fillText(String(f.index + 1).padStart(2, '0'), 28, 52);
-  g.font = '800 44px -apple-system, sans-serif'; g.fillText(f.date || '', 90, 54);
-  g.font = '700 30px "Hiragino Sans", sans-serif'; fitText(g, f.venue || '', 28, 110, 456);
-  g.font = '500 22px "Hiragino Sans", sans-serif'; g.fillStyle = '#555'; fitText(g, f.with || '', 28, 158, 456);
+  g.font = '800 40px -apple-system, sans-serif'; fitText(g, f.date || '', 90, 54, 394);
+  g.font = '700 28px "Hiragino Sans", sans-serif'; fitText(g, f.title || '', 28, 108, 456);
+  g.font = '500 24px "Hiragino Sans", sans-serif'; g.fillStyle = '#555'; fitText(g, f.venue || '', 28, 158, 456);
   return canvasTex(c);
 }
 function fitText(g, s, x, y, max) {
@@ -308,7 +326,7 @@ function buildFlyer(f) {
   face.position.set(0, -0.111, 0); face.rotation.x = Math.PI / 2; lamp.add(face);
 
   const place = (tex, aspect) => {
-    const h = FLYER_H, w = h * aspect;
+    const h = Math.min(FLYER_H, FLYER_MAXW / aspect), w = h * aspect;
     const pad = 0.09, frame = 0.05;
     const fr = new THREE.Mesh(new THREE.BoxGeometry(w + pad * 2 + frame * 2, h + pad * 2 + frame * 2, 0.05), frameMat);
     fr.position.z = 0.03; grp.add(fr);
@@ -467,8 +485,8 @@ function openViewer(i) {
   const f = flyers[viewIndex];
   $('v-img').src = f.url;
   $('v-d').textContent = f.date || '';
-  $('v-v').textContent = f.venue || '';
-  $('v-w').textContent = f.with || '';
+  $('v-v').textContent = f.title || '';
+  $('v-w').textContent = f.venue || '';
   $('viewer').classList.add('on'); viewerOpen = true;
   stick.id = null; stick.dx = stick.dy = 0; look.id = null; $('stick').style.display = 'none';
 }
