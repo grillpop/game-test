@@ -54,6 +54,9 @@
   #v-close { top: calc(12px + env(safe-area-inset-top)); right: 12px; }
   #v-prev { left: 8px; top: 50%; }
   #v-next { right: 8px; top: 50%; }
+  #gyro { position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); width: 46px; height: 46px; border-radius: 50%;
+    border: 0; background: rgba(255,255,255,.14); color: #fff; font-size: 22px; display: none; z-index: 5; }
+  #gyro.on { background: rgba(255,216,74,.85); }
   #err { position: fixed; left: 8px; right: 8px; bottom: 30px; background: rgba(160,0,0,.9); border: 2px solid #f66; color: #fff;
     font-size: 11px; padding: 8px; white-space: pre-wrap; display: none; z-index: 99; }
 </style>
@@ -63,6 +66,7 @@
 <div id="stick"><i></i></div>
 <div id="hint"></div>
 <div id="ver"></div>
+<button id="gyro" aria-label="スマホの向きで見回す">🧭</button>
 
 <div id="intro">
   <div class="band">yellow gang</div>
@@ -85,7 +89,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m10';
+const GAME_VERSION = '2026.12.22-m11';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -124,7 +128,6 @@ const FLYER_MAXW = 2.3;    // 横長のフライヤーの幅の上限(m)
 const FLYER_Y = 1.9;       // フライヤーの中心の高さ
 const EYE = 1.6;           // 目の高さ
 const SPEED = 3.5;         // 歩く速さ
-const TURN = 2.7; 
 const RUN = 2.3;           // いっぱいに前へ倒したときの走る速さ(歩く速さの何倍か)         // スマホで横になぞったときの向きを変える速さ(1秒あたり)
 // =============================
 
@@ -139,8 +142,8 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 $('how').innerHTML = isTouch
-  ? '上下になぞる … 前へ・うしろへ(大きく前で走る)<br>左右になぞる … 左・右を向く<br>フライヤーをタップ … 大きく見る'
-  : 'WASD・矢印キー … 歩く(Shift で走る)<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
+  ? 'スマホを向ける … 見回す<br>なぞる … 前後・左右に歩く(大きく前で走る)<br>フライヤーをタップ … 大きく見る'
+  : '矢印キー・WASD … 歩く(Shift で走る)<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
 
 // ---------- 仮のフライヤー ----------
 const SAMPLE_VENUES = ['下北沢 SHELTER', '新宿 LOFT', '渋谷 O-Crest', '高円寺 HIGH', '名古屋 CLUB QUATTRO', '大阪 心斎橋 JANUS',
@@ -460,7 +463,8 @@ function startLook(id, x, y) { Object.assign(look, { id, lx: x, ly: y, sx: x, sy
 function moveLook(x, y) {
   const dx = x - look.lx, dy = y - look.ly; look.lx = x; look.ly = y;
   look.moved = Math.max(look.moved, Math.hypot(x - look.sx, y - look.sy));
-  player.yaw -= dx * LOOK_SPEED; player.pitch -= dy * LOOK_SPEED;
+  // 景色をつかんで動かす向き(左へドラッグ → 右を向く、上へ → 下を向く)
+  player.yaw += dx * LOOK_SPEED; player.pitch += dy * LOOK_SPEED;
   player.pitch = Math.max(-1.1, Math.min(1.1, player.pitch));
   if (look.moved > 10) markMoved();
 }
@@ -471,10 +475,11 @@ function endLook(x, y) {
 canvas.addEventListener('touchstart', (e) => {
   e.preventDefault(); if (!started || viewerOpen) return;
   for (const t of e.changedTouches) {
-    if (stick.id === null) {
+    const stickSide = gyroActive() || t.clientX < innerWidth / 2;
+    if (stickSide && stick.id === null) {
       Object.assign(stick, { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0, t: performance.now(), moved: 0 });
       const s = $('stick'); s.style.left = t.clientX + 'px'; s.style.top = t.clientY + 'px'; s.style.display = 'block'; s.firstChild.style.transform = '';
-    }
+    } else if (!stickSide && look.id === null) startLook(t.identifier, t.clientX, t.clientY);
   }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
@@ -553,13 +558,67 @@ $('viewer').addEventListener('click', (e) => { if (e.target.id === 'viewer') clo
 }
 
 $('enter').onclick = () => {
+  if (isTouch) startGyro();
   started = true;
   $('intro').style.opacity = 0;
   setTimeout(() => { $('intro').style.display = 'none'; }, 600);
-  $('hint').innerHTML = isTouch
-    ? '<b>上下</b>になぞって進む ・ <b>左右</b>になぞって向きを変える<br>フライヤーを<b>タップ</b>で大きく見る'
-    : '<b>WASD</b>で歩く ・ <b>ドラッグ</b>で見回す<br>フライヤーを<b>クリック</b>で大きく見る';
+  setHint(); updateGyroBtn();
+  // ジャイロが使えるかは少し待ってから案内を合わせる
+  setTimeout(setHint, 1200);
 };
+
+// ---------- ジャイロ(スマホの向きで見回す) ----------
+const gyro = { want: isTouch, ok: false, a: 0, b: 0, g: 0, offset: null };
+const _e = new THREE.Euler(), _qDev = new THREE.Quaternion(), _qYaw = new THREE.Quaternion(), _f = new THREE.Vector3();
+const _q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)), _qs = new THREE.Quaternion(), _zee = new THREE.Vector3(0, 0, 1), _yAxis = new THREE.Vector3(0, 1, 0);
+function gyroActive() { return gyro.want && gyro.ok; }
+function onOrient(e) {
+  if (e.alpha == null) return;
+  gyro.a = e.alpha; gyro.b = e.beta; gyro.g = e.gamma;
+  if (!gyro.ok) { gyro.ok = true; gyro.offset = null; updateGyroBtn(); }
+}
+let gyroListening = false;
+function startGyro() {
+  if (gyroListening || !('DeviceOrientationEvent' in window)) return;
+  const listen = () => { gyroListening = true; addEventListener('deviceorientation', onOrient); };
+  // iPhone はボタンを押したときに許可を聞く
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    DeviceOrientationEvent.requestPermission().then((r) => { if (r === 'granted') listen(); }).catch(listen);
+  } else listen();
+}
+function updateGyroBtn() {
+  const b = $('gyro');
+  b.style.display = isTouch && started ? 'block' : 'none';
+  b.classList.toggle('on', gyroActive());
+}
+$('gyro').onclick = () => {
+  startGyro();
+  gyro.want = !gyro.want;
+  gyro.offset = null;            // ふたたびオンにしたとき、今の向きを正面にそろえる
+  if (!gyro.want) player.pitch = 0;
+  updateGyroBtn();
+  $('hint').style.opacity = 1; setHint(); setTimeout(() => { $('hint').style.opacity = 0; }, 3500);
+};
+// スマホの向き → カメラの向き(DeviceOrientationControls と同じ計算)
+function applyGyro() {
+  const orient = THREE.MathUtils.degToRad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+  _e.set(THREE.MathUtils.degToRad(gyro.b), THREE.MathUtils.degToRad(gyro.a), -THREE.MathUtils.degToRad(gyro.g), 'YXZ');
+  _qDev.setFromEuler(_e).multiply(_q1).multiply(_qs.setFromAxisAngle(_zee, -orient));
+  _f.set(0, 0, -1).applyQuaternion(_qDev);
+  const devYaw = Math.atan2(-_f.x, -_f.z);
+  if (gyro.offset === null) gyro.offset = player.yaw - devYaw;   // 最初の向きを今の正面に
+  _qYaw.setFromAxisAngle(_yAxis, gyro.offset);
+  camera.quaternion.copy(_qYaw).multiply(_qDev);
+  player.yaw = devYaw + gyro.offset;
+  player.pitch = Math.asin(Math.max(-1, Math.min(1, _f.y)));
+}
+function setHint() {
+  $('hint').innerHTML = !isTouch
+    ? '<b>矢印キー</b>で歩く ・ <b>ドラッグ</b>で見回す<br>フライヤーを<b>クリック</b>で大きく見る'
+    : gyroActive()
+      ? '<b>スマホを向けて</b>見回す ・ <b>なぞって</b>歩く<br>フライヤーを<b>タップ</b>で大きく見る'
+      : '<b>左</b>をなぞって歩く ・ <b>右</b>をなぞって見回す<br>フライヤーを<b>タップ</b>で大きく見る';
+}
 
 function collide() {
   const m = 0.45;
@@ -576,17 +635,13 @@ function collide() {
 
 function step(dt) {
   if (!started || viewerOpen) return;
-  // スマホ(片手): 上下で前後、左右で向きを変える。少しだけなら細かく回れるよう、ゆるい曲線にする
-  let fwd = -stick.dy, str = 0;
-  if (Math.abs(stick.dy) < 0.15) fwd = 0;
-  player.yaw -= Math.sign(stick.dx) * Math.pow(Math.abs(stick.dx), 1.6) * TURN * dt;
-  if (stick.id !== null) player.pitch += (0 - player.pitch) * Math.min(1, dt * 3);
+  // スマホ: スティックの上下で前後、左右で横歩き(向きはジャイロか、右半分のドラッグ)
+  let fwd = Math.abs(stick.dy) < 0.15 ? 0 : -stick.dy;
+  let str = Math.abs(stick.dx) < 0.15 ? 0 : stick.dx;
   if (keys.KeyW || keys.ArrowUp) fwd += 1;
   if (keys.KeyS || keys.ArrowDown) fwd -= 1;
-  if (keys.KeyD) str += 1;
-  if (keys.KeyA) str -= 1;
-  if (keys.ArrowLeft) player.yaw += 1.8 * dt;
-  if (keys.ArrowRight) player.yaw -= 1.8 * dt;
+  if (keys.KeyD || keys.ArrowRight) str += 1;
+  if (keys.KeyA || keys.ArrowLeft) str -= 1;
   const len = Math.hypot(fwd, str);
   if (len > 1) { fwd /= len; str /= len; }
   if (len > 0.05) markMoved();
@@ -617,7 +672,7 @@ function frame(now) {
   try {
     step(dt);
     camera.position.set(player.x, EYE + Math.sin(player.bob) * 0.025, player.z);
-    camera.rotation.set(player.pitch, player.yaw, 0);
+    if (gyroActive()) applyGyro(); else camera.rotation.set(player.pitch, player.yaw, 0);
     const fov = baseFov + 7 * player.run;   // 走ると少し広く見える
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     renderer.render(scene, camera);
