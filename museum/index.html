@@ -76,7 +76,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m2';
+const GAME_VERSION = '2026.12.22-m3';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -111,6 +111,7 @@ const FLYER_MAXW = 1.75;   // 横長のフライヤーの幅の上限(m)
 const FLYER_Y = 1.72;      // フライヤーの中心の高さ
 const EYE = 1.6;           // 目の高さ
 const SPEED = 2.4;         // 歩く速さ
+const TURN = 1.9;          // スマホで横になぞったときの向きを変える速さ(1秒あたり)
 // =============================
 
 const $ = (id) => document.getElementById(id);
@@ -124,7 +125,7 @@ window.addEventListener('unhandledrejection', (e) => reportError(e.reason));
 
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 $('how').innerHTML = isTouch
-  ? '左側をなぞる … 歩く<br>右側をなぞる … 見回す<br>フライヤーをタップ … 大きく見る'
+  ? '上下になぞる … 前へ・うしろへ<br>左右になぞる … 左・右を向く<br>フライヤーをタップ … 大きく見る'
   : 'WASD・矢印キー … 歩く<br>ドラッグ … 見回す<br>フライヤーをクリック … 大きく見る';
 
 // ---------- 仮のフライヤー ----------
@@ -431,10 +432,10 @@ function endLook(x, y) {
 canvas.addEventListener('touchstart', (e) => {
   e.preventDefault(); if (!started || viewerOpen) return;
   for (const t of e.changedTouches) {
-    if (t.clientX < innerWidth / 2 && stick.id === null) {
+    if (stick.id === null) {
       Object.assign(stick, { id: t.identifier, ox: t.clientX, oy: t.clientY, dx: 0, dy: 0, t: performance.now(), moved: 0 });
       const s = $('stick'); s.style.left = t.clientX + 'px'; s.style.top = t.clientY + 'px'; s.style.display = 'block'; s.firstChild.style.transform = '';
-    } else if (look.id === null) startLook(t.identifier, t.clientX, t.clientY);
+    }
   }
 }, { passive: false });
 canvas.addEventListener('touchmove', (e) => {
@@ -511,7 +512,7 @@ $('enter').onclick = () => {
   $('intro').style.opacity = 0;
   setTimeout(() => { $('intro').style.display = 'none'; }, 600);
   $('hint').innerHTML = isTouch
-    ? '<b>左</b>をなぞって歩く ・ <b>右</b>をなぞって見回す<br>フライヤーを<b>タップ</b>で大きく見る'
+    ? '<b>上下</b>になぞって進む ・ <b>左右</b>になぞって向きを変える<br>フライヤーを<b>タップ</b>で大きく見る'
     : '<b>WASD</b>で歩く ・ <b>ドラッグ</b>で見回す<br>フライヤーを<b>クリック</b>で大きく見る';
 };
 
@@ -530,7 +531,11 @@ function collide() {
 
 function step(dt) {
   if (!started || viewerOpen) return;
-  let fwd = -stick.dy, str = stick.dx;
+  // スマホ(片手): 上下で前後、左右で向きを変える。少しだけなら細かく回れるよう、ゆるい曲線にする
+  let fwd = -stick.dy, str = 0;
+  if (Math.abs(stick.dy) < 0.15) fwd = 0;
+  player.yaw -= Math.sign(stick.dx) * Math.pow(Math.abs(stick.dx), 1.6) * TURN * dt;
+  if (stick.id !== null) player.pitch += (0 - player.pitch) * Math.min(1, dt * 3);
   if (keys.KeyW || keys.ArrowUp) fwd += 1;
   if (keys.KeyS || keys.ArrowDown) fwd -= 1;
   if (keys.KeyD) str += 1;
