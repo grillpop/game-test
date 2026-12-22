@@ -89,7 +89,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 
 // ============ 設定 ============
-const GAME_VERSION = '2026.12.22-m14';
+const GAME_VERSION = '2026.12.22-m15';
 
 // フライヤーの一覧(古い順)。img は museum/flyers/ の中の画像。
 // date・venue・title(イベント名)は、説明に出す文字。空でもよい。
@@ -191,7 +191,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0d0c0b');
 scene.fog = new THREE.Fog('#1a1815', 40, 110);   // 奥の壁まで明るく見えるよう、霧はごく弱く
-const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 100);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.12, 100)   // near を大きめにして、遠くの壁の重なりがチカチカしないように;
 camera.rotation.order = 'YXZ';
 const maxAniso = renderer.capabilities.getMaxAnisotropy();
 
@@ -281,7 +281,7 @@ for (const s of [-1, 1]) {
       const src = PHOTOS[(si * n + i) % PHOTOS.length];
       const mat = new THREE.MeshBasicMaterial({ color: PHOTO_TONE, transparent: true, opacity: 0 });   // 照明に左右されず、奥まで同じ明るさ
       const m = new THREE.Mesh(photoGeo, mat);
-      m.position.set(side * (HALL_W / 2 - 0.003), 0.12 + ph / 2, Z0 - pw * (i + 0.5));
+      m.position.set(side * (HALL_W / 2 - 0.012), 0.12 + ph / 2, Z0 - pw * (i + 0.5));
       m.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
       scene.add(m);
       photoLoader.load(src, (t) => {
@@ -355,10 +355,10 @@ function buildFlyer(f) {
   f.group = grp;
   // 壁の光
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(3.7, 4.2), glowMat);
-  glow.position.set(0, 0.25, 0.006); grp.add(glow);
+  glow.position.set(0, 0.25, 0.03); grp.add(glow);
   // 床の光
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), poolMat);
-  pool.rotation.x = -Math.PI / 2; pool.position.set(f.side * -(1.0) + x, 0.004, f.z);
+  pool.rotation.x = -Math.PI / 2; pool.position.set(f.side * -(1.0) + x, 0.012, f.z);
   pool.rotation.z = 0; scene.add(pool);
   // ライト本体(天井のレールから)
   const lamp = new THREE.Mesh(lampGeo, lampMat);
@@ -381,7 +381,7 @@ function buildFlyer(f) {
     clickables.push(pic, fr);
     // 札
     const cap = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.305), new THREE.MeshBasicMaterial({ map: captionTex(f), color: '#d8d4cc', toneMapped: false }));
-    cap.position.set(w / 2 + pad + frame + 0.52, -h / 2 + 0.24, 0.012); grp.add(cap);
+    cap.position.set(w / 2 + pad + frame + 0.52, -h / 2 + 0.24, 0.045); grp.add(cap);
     f.aspect = aspect;
     loaded++; setLoad();
   };
@@ -420,16 +420,16 @@ function titleCanvas(lines) {
       { text: 'LIVE 2026', font: '800 76px -apple-system, sans-serif', color: '#2a2622', y: 340 },
       { text: `FLYER MUSEUM ・ ${N} SHOWS`, font: '600 36px -apple-system, sans-serif', color: '#6a645c', y: 410 },
     ])), transparent: true, toneMapped: false }));
-  t.position.set(0, 2.3, ZEND + 0.01); scene.add(t);
+  t.position.set(0, 2.3, ZEND + 0.08); scene.add(t);
   const g2 = new THREE.Mesh(new THREE.PlaneGeometry(7, 4.4), glowMat);
-  g2.position.set(0, 2.2, ZEND + 0.005); scene.add(g2);
+  g2.position.set(0, 2.2, ZEND + 0.04); scene.add(g2);
   const back = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.2), new THREE.MeshBasicMaterial({
     map: canvasTex(titleCanvas([
       { text: 'THANK YOU', font: '900 120px -apple-system, sans-serif', color: '#2a2622', y: 230 },
       { text: 'see you at the next show', font: '500 46px -apple-system, sans-serif', color: '#6a645c', y: 310 },
       { text: 'yellow gang', font: '900 60px -apple-system, sans-serif', color: '#e8b400', y: 400 },
     ])), transparent: true, toneMapped: false }));
-  back.position.set(0, 2.3, Z0 - 0.01); back.rotation.y = Math.PI; scene.add(back);
+  back.position.set(0, 2.3, Z0 - 0.08); back.rotation.y = Math.PI; scene.add(back);
 }
 
 // ベンチ(部屋のまん中に何台か)
