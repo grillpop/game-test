@@ -19,7 +19,7 @@ iPhone向けゲーム開発の練習用リポジトリです。今は5つのゲ�
 - 3Dのクリスマスツリー(t3・t4)は、オーナーの希望でなくした(t5)。人の見分けとジャイロを使った前の形は、コミット `65bc063` に残っている。
 - フレームは 雪・白フチ・なし(`FRAMES`)。「Merry Christmas 2026」の年は、`draw` の中の `lettering` に書いてある。
 - LINE の中でカメラが使えないときは `?openExternalBrowser=1` でふつうのブラウザを開くボタンを出す。LINE で配るときは最初からこれを付けたリンクにするとよい。
-- 素材: `santa.webp`(透明の切り抜き。首のうしろと指のすき間に残った背景は消した)・`og.jpg`(リンクの画像)・`font1.woff2`(Mochiy Pop One)・`font2.woff2`(Pacifico)。フォントは使う文字だけに減らしてあるので、題名や英語の文字を変えたら作り直す。
+- 素材: `santa.webp`(透明の切り抜き。首のうしろと指のすき間に残った背景は消した)・`og.jpg`(リンクの画像)・`title.woff2`(題名の明朝体 Shippori Mincho B1。t6でオーナーの希望「ポップ体は古臭い、カッコよく」で、金色の大きな「サンタ」に変えた)・`font2.woff2`(Pacifico)。フォントは使う文字だけに減らしてあるので、題名や英語の文字を変えたら作り直す。
 - 版の番号は `VERSION`(右上)。自動テスト用に `window.__santa`。
 
 ## yellow gang 2026 LIVE FLYER MUSEUM(`museum/index.html`)
