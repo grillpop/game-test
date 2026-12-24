@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>しうっちゃんサンタと写真を撮ろう!</title>
 <meta name="description" content="リンクを開くだけで、しうっちゃんサンタといっしょに写真が撮れるよ🎅">
-<!-- 写真がどこにも送られないよう、外への通信を止めておく -->
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:">
 <meta name="theme-color" content="#0c3b38">
 <meta property="og:type" content="website">
 <meta property="og:title" content="しうっちゃんサンタと写真を撮ろう!🎅">
@@ -59,18 +57,10 @@ input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #tip{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:#072826d9;padding:8px 14px;border-radius:20px;
   font-size:min(13px,3.3vw);white-space:nowrap;pointer-events:none;transition:opacity .5s}
-.find{position:absolute;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:26px;background:var(--gold);color:var(--ink);
-  font-weight:700;font-size:15px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px #0007}
-.find::after{content:"";width:12px;height:12px;border:solid var(--ink);border-width:4px 4px 0 0}
-.find.right{right:12px;top:42%}.find.right::after{transform:rotate(45deg)}
-.find.left{left:12px;top:42%;flex-direction:row-reverse}.find.left::after{transform:rotate(-135deg)}
-.find.up{left:50%;top:60px;transform:translateX(-50%)}.find.up::after{transform:translateY(3px) rotate(-45deg)}
-.find.down{left:50%;bottom:20%;transform:translateX(-50%)}.find.down::after{transform:translateY(-3px) rotate(135deg)}
 #msg{position:absolute;inset:0;background:var(--night);padding:24px;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:14px;text-align:center;font-size:15px;line-height:1.75;overflow:auto}
-.tools{flex:none;height:52px;display:flex;align-items:center;justify-content:center;gap:5px;width:100%}
-.tools button{min-height:44px;padding:0 min(2.1vw,14px);border-radius:22px;background:#1a5650;font-size:min(13px,3.05vw);white-space:nowrap}
-.tools button[aria-pressed=false]{background:none;box-shadow:inset 0 0 0 1.5px #1a5650;opacity:.75}
+.tools{flex:none;height:52px;display:flex;align-items:center;justify-content:center;gap:6px;width:100%}
+.tools button{min-height:44px;padding:0 min(3vw,14px);border-radius:22px;background:#1a5650;font-size:min(13.5px,3.6vw);white-space:nowrap}
 .bar{flex:none;height:106px;width:min(100%,420px);display:grid;grid-template-columns:1fr 88px 1fr;align-items:center;justify-items:center}
 .bar .side{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:76px;min-height:60px;font-size:12px;gap:3px;position:relative}
 .bar .side b{font-size:25px;line-height:1.1}
@@ -97,25 +87,22 @@ button:disabled{opacity:.4}
   <div class="foot">
     <button id="start" class="cta">📸 いっしょに撮る</button>
     <label class="btn sub">スマホの写真を選んで合成する<input id="file1" type="file" accept="image/*"></label>
-    <p>「カメラ」と「動作と方向」を聞かれたら「許可」を押してね。<br>写真はこのスマホの中だけで作り、どこにも送りません。</p>
+    <p>「カメラの使用」を聞かれたら「許可」を押してね。<br>写真はこのスマホの中だけで作り、どこにも送りません。</p>
   </div>
 </section>
 
 <section id="shoot" class="screen" hidden>
   <div id="stage">
     <canvas id="cv" width="1080" height="1440" aria-label="撮影の画面"></canvas>
-    <div id="tip">ツリーの前に立ってね(ツリーもサンタも動かせるよ)</div>
+    <div id="tip">サンタのとなりに入ってね(サンタは指で動かせるよ)</div>
     <div id="count" aria-live="assertive"></div>
-    <div id="find" class="find" hidden>🎄 ツリーはこっち</div>
     <div id="flash"></div>
     <div id="msg" hidden></div>
   </div>
   <div class="tools">
-    <button id="here">🎄 ここに置く</button>
-    <button id="treeBtn" aria-pressed="true">🎄 あり</button>
-    <button id="flip">🎅 向き</button>
+    <button id="flip">↔️ サンタの向き</button>
     <button id="frame">フレーム: 雪</button>
-    <button id="reset">🎅 もどす</button>
+    <button id="reset">元の位置</button>
   </div>
   <div class="bar">
     <label class="btn side"><b>🖼</b>写真を選ぶ<input id="file2" type="file" accept="image/*"></label>
@@ -134,7 +121,7 @@ button:disabled{opacity:.4}
 
 <script>
 'use strict';
-const VERSION = '2026.12.24-t4';
+const VERSION = '2026.12.24-t5';
 const W = 1080, H = 1440;                       // できあがる写真の大きさ
 const HOME = { w: 1.12, x: 0.21, y: 0.594 };              // サンタの最初の大きさと位置(w・x は写真の幅、y は高さに対する割合。右下)
 const FRAMES = ['雪', '白フチ', 'なし'];
@@ -179,12 +166,12 @@ function drawFlakes(c, w, h, t, from, to, k) {
   }
   c.globalAlpha = 1;
 }
-function cover(c, src, sw, sh, mirror, w, h) {
+function cover(src, sw, sh, mirror, x, y, w, h) {
   const s = Math.max(w / sw, h / sh), cw = w / s, ch = h / s;
-  c.save();
-  if (mirror) { c.translate(w, 0); c.scale(-1, 1); }
-  c.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, h);
-  c.restore();
+  g.save();
+  if (mirror) { g.translate(x * 2 + w, 0); g.scale(-1, 1); }
+  g.drawImage(src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, x, y, w, h);
+  g.restore();
 }
 function lettering(y, size, color, line) {
   g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.lineJoin = 'round';
@@ -195,31 +182,10 @@ function lettering(y, size, color, line) {
   };
   put('Merry Christmas 2026', `${size}px PacificoX, cursive`, y, 18);
 }
-// 映像(か選んだ写真)を、できあがりと同じ切り取り・向きで描く
-function paint(c, w, h) {
-  if (st.mode === 'still' && st.still) cover(c, st.still, st.still.naturalWidth, st.still.naturalHeight, false, w, h);
-  else if (video.readyState >= 2 && video.videoWidth) cover(c, video, video.videoWidth, video.videoHeight, isFront(), w, h);
-}
-const isFront = () => st.mode === 'camera' && st.facing === 'user';
-function draw(t, exact) {
+function draw(t) {
   g.fillStyle = '#0c3b38'; g.fillRect(0, 0, W, H);
-  // 撮る瞬間は映像を1枚に止めて、人の形とずれないようにする
-  let src = paint;
-  if (exact) { const c = document.createElement('canvas'); c.width = W; c.height = H; paint(c.getContext('2d'), W, H); src = (k, w, h) => k.drawImage(c, 0, 0, w, h); }
-  src(g, W, H);
-  let way = '';
-  if (treeOn && tree && performance.now() > gyroWait) {
-    try {
-      tree.render(t, orientation(), isFront());
-      g.save(); if (isFront()) { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(tree.canvas, 0, 0, W, H); g.restore();
-      way = tree.where();
-    } catch (e) { console.warn(e); tree = null; noTree(); }     // 3Dが使えなくても写真は撮れるように
-    if (tree && person && !way && !st.busy) {
-      try { if (person.update(src, exact)) g.drawImage(person.layer, 0, 0); }
-      catch (e) { console.warn(e); person = null; }
-    }
-  }
-  guide(way);
+  if (st.mode === 'still' && st.still) cover(st.still, st.still.naturalWidth, st.still.naturalHeight, false, 0, 0, W, H);
+  else if (video.readyState >= 2 && video.videoWidth) cover(video, video.videoWidth, video.videoHeight, st.facing === 'user', 0, 0, W, H);
   if (st.frame === 0) drawFlakes(g, W, H, t, 0, 35, 1);
   if (santa.complete && santa.naturalWidth) {
     g.save(); g.translate(st.x, st.y);
@@ -241,40 +207,6 @@ function hill(y, amp, ph) {
   g.beginPath(); g.moveTo(0, H);
   for (let x = 0; x <= W; x += 20) g.lineTo(x, y + Math.sin(x / 170 + ph) * amp);
   g.lineTo(W, H); g.fill();
-}
-
-/* ---------- 部屋の中の3Dツリー ---------- */
-// スマホの向きのセンサーに合わせて描くので、ツリーは部屋の決まった場所に立って見える(わかるのは向きだけ。歩いた距離はわからない)
-let tree = null, person = null, treeOn = true, ori = null, asked = false, gyroWait = 0, lost = false;
-function noTree() { for (const k of ['treeBtn', 'here']) $(k).hidden = true; }
-import('./tree.js?v=t4').then(m => { tree = m.createTree(W, H); }).catch(e => { console.warn(e); noTree(); });
-let personAsked = false;                          // 約4MBあるので、撮り始めるまで読みこまない
-function loadPerson() {
-  if (personAsked) return; personAsked = true;
-  import('./person.js?v=t4').then(m => m.createPerson(W, H)).then(p => { person = p; }).catch(e => { console.warn('person', e); });
-}
-function onOri(e) {
-  if (e.alpha === null || e.beta === null || e.gamma === null) return;
-  const a = screen.orientation ? screen.orientation.angle : (window.orientation || 0);
-  ori = { alpha: e.alpha, beta: e.beta, gamma: e.gamma, screen: a }; gyroWait = 0;
-}
-function orientation() { return st.mode === 'camera' ? ori : null; }
-async function askGyro() {                      // iPhone はボタンを押した直後にしか聞けない
-  if (asked) return; asked = true;
-  try {
-    const D = window.DeviceOrientationEvent; if (!D) return;
-    if (D.requestPermission && await D.requestPermission() !== 'granted') return;
-    addEventListener('deviceorientation', onOri);
-  } catch (e) { asked = false; }
-}
-function guide(way) {
-  const f = $('find'), cls = 'find ' + way;
-  if (f.hidden !== !way) f.hidden = !way;
-  if (way && f.className !== cls) f.className = cls;
-  if (way) lost = true;
-  else if (lost && treeOn && tree && !gyroWait) {    // 見つけた!
-    lost = false; [1319, 1568, 2093].forEach((k, i) => bell(k, i * .08, .7, .07)); tip('ツリー発見! 前に立って撮ろう(2本指で大きさ)');
-  }
 }
 
 const snow = $('snow'), sg = snow.getContext('2d');
@@ -306,10 +238,7 @@ async function startCamera() {
     st.stream = s; video.srcObject = s;
     await video.play();
     if (id !== st.req) return;
-    message(''); setBusy(false);
-    if (person) person.clear();
-    gyroWait = asked && !ori ? performance.now() + 700 : 0;
-    tip(ori ? 'スマホを動かしてツリーをさがそう!' : TIP);
+    message(''); setBusy(false); tip();
   } catch (e) {
     if (id !== st.req) return;
     setBusy(true); cameraFailed(e);
@@ -327,14 +256,13 @@ function cameraFailed(e) {
   if ($('retry')) $('retry').onclick = startCamera;
 }
 function setBusy(b) { st.busy = b; $('shutter').disabled = b; }
-const TIP = $('tip').textContent;
-let tipTimer; function tip(s = TIP) { $('tip').textContent = s; $('tip').style.opacity = 1; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').style.opacity = 0, 5000); }
+let tipTimer; function tip() { $('tip').style.opacity = 1; clearTimeout(tipTimer); tipTimer = setTimeout(() => $('tip').style.opacity = 0, 5000); }
 
 function pickFile(input) {
   const f = input.files[0]; input.value = ''; if (!f || counting) return;
   const url = URL.createObjectURL(f), im = new Image();
   im.onload = () => {
-    stopCamera(); loadPerson(); if (person) person.clear(); st.still = im; st.mode = 'still'; $('swapLabel').textContent = 'カメラにもどる';
+    stopCamera(); st.still = im; st.mode = 'still'; $('swapLabel').textContent = 'カメラにもどる';
     show('shoot'); message(''); setBusy(false); $('shutter').textContent = '完成'; tip();
   };
   im.onerror = () => { URL.revokeObjectURL(url); show('shoot'); message('<p>この写真は開けませんでした。<br>別の写真を選んでね。</p>'); setBusy(true); };
@@ -367,7 +295,7 @@ async function shoot() {
       }
       $('count').textContent = '';
     }
-    draw(calm ? 0 : performance.now() / 1000, true);
+    draw(calm ? 0 : performance.now() / 1000);
     const url = cv.toDataURL('image/jpeg', .92);
     const bin = atob(url.split(',')[1]), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
@@ -401,55 +329,39 @@ function again() {
 
 /* ---------- サンタを指で動かす ---------- */
 const pts = new Map();
-let grab = 'santa', mask = null;
-function onSanta(p) {                           // サンタの絵のある所をさわったか
-  if (!santa.naturalWidth) return false;
-  if (!mask) { const c = document.createElement('canvas'); c.width = 140; c.height = 121; const m = c.getContext('2d'); m.drawImage(santa, 0, 0, 140, 121); mask = m.getImageData(0, 0, 140, 121).data; }
-  let u = (p.x - st.x) / st.w; if (st.flip) u = 1 - u;
-  const v = (p.y - st.y) / (st.w * RATIO); if (u < 0 || v < 0 || u >= 1 || v >= 1) return false;
-  return mask[(Math.floor(v * 121) * 140 + Math.floor(u * 140)) * 4 + 3] > 60;
-}
 const pos = e => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
 function zoom(k, cx, cy) {
   const w = Math.min(W * 3, Math.max(W * .45, st.w * k)); k = w / st.w;
   st.x = cx - (cx - st.x) * k; st.y = cy - (cy - st.y) * k; st.w = w;
 }
-cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const p = pos(e);
-  if (!pts.size) grab = treeOn && tree && !onSanta(p) ? 'tree' : 'santa';
-  pts.set(e.pointerId, p); $('tip').style.opacity = 0; });
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, pos(e)); $('tip').style.opacity = 0; });
 cv.addEventListener('pointermove', e => {
   const o = pts.get(e.pointerId); if (!o) return;
   const p = pos(e), other = [...pts].find(([id]) => id !== e.pointerId);
   if (other) {
     const q = other[1], d0 = Math.hypot(o.x - q.x, o.y - q.y), d1 = Math.hypot(p.x - q.x, p.y - q.y);
-    if (grab === 'tree') { tree.move((p.x - o.x) / 2, (p.y - o.y) / 2); if (d0 > 20 && d1 > 20) tree.zoom(d1 / d0); pts.set(e.pointerId, p); return; }
     st.x += (p.x - o.x) / 2; st.y += (p.y - o.y) / 2;
     if (d0 > 20 && d1 > 20) zoom(d1 / d0, (p.x + q.x) / 2, (p.y + q.y) / 2);
-  } else if (grab === 'tree') tree.move(p.x - o.x, p.y - o.y);
-  else { st.x += p.x - o.x; st.y += p.y - o.y; }
+  } else { st.x += p.x - o.x; st.y += p.y - o.y; }
   pts.set(e.pointerId, p); clampSanta();
 });
 for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, e => pts.delete(e.pointerId));
-cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); if (treeOn && tree && !onSanta(p)) return tree.zoom(Math.exp(-e.deltaY * .001)); zoom(Math.exp(-e.deltaY * .001), p.x, p.y); clampSanta(); }, { passive: false });
+cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); zoom(Math.exp(-e.deltaY * .001), p.x, p.y); clampSanta(); }, { passive: false });
 for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault());
 
 /* ---------- ボタン ---------- */
-$('start').onclick = () => { unlock(); loadPerson(); $('shutter').textContent = '撮る'; askGyro().then(startCamera); };
+$('start').onclick = () => { unlock(); $('shutter').textContent = '撮る'; startCamera(); };
 $('file1').onchange = e => pickFile(e.target);
 $('file2').onchange = e => pickFile(e.target);
 $('shutter').onclick = shoot;
 $('swap').onclick = () => {
   if (counting) return;
   if (st.mode === 'camera') st.facing = st.facing === 'user' ? 'environment' : 'user';
-  $('shutter').textContent = '撮る';
-  askGyro().then(startCamera);
+  $('shutter').textContent = '撮る'; startCamera();
 };
 $('flip').onclick = () => { st.flip = !st.flip; st.x = W - st.x - st.w; };   // 位置ごと左右を入れかえる
 $('frame').onclick = () => { st.frame = (st.frame + 1) % FRAMES.length; $('frame').textContent = 'フレーム: ' + FRAMES[st.frame]; };
 $('reset').onclick = resetSanta;
-$('here').onclick = () => { setTree(true); if (tree) tree.here(); };
-function setTree(v) { treeOn = v; $('treeBtn').setAttribute('aria-pressed', v); $('treeBtn').textContent = v ? '🎄 あり' : '🎄 なし'; }
-$('treeBtn').onclick = () => setTree(!treeOn);
 $('save').onclick = save;
 $('again').onclick = again;
 // ほかのアプリからもどったとき、カメラが止まっていたら起こす
@@ -462,7 +374,7 @@ document.addEventListener('visibilitychange', () => {
 resetSanta();
 if (document.fonts) { document.fonts.load('40px PacificoX', 'Merry'); }
 requestAnimationFrame(loop);
-window.__santa = { st, VERSION, tree: () => tree, person: () => person, ori: o => { ori = o; gyroWait = 0; } };
+window.__santa = { st, VERSION };
 </script>
 </body>
 </html>
