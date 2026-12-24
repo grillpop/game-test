@@ -121,9 +121,9 @@ button:disabled{opacity:.4}
 
 <script>
 'use strict';
-const VERSION = '2026.12.24-t1';
+const VERSION = '2026.12.24-t2';
 const W = 1080, H = 1440;                       // できあがる写真の大きさ
-const HOME = { w: 1.12, x: -0.44 };              // サンタの最初の大きさと位置(写真の幅に対する割合)
+const HOME = { w: 1.12, x: 0.21, y: 0.594 };              // サンタの最初の大きさと位置(w・x は写真の幅、y は高さに対する割合。右下)
 const FRAMES = ['雪', '白フチ', 'なし'];
 const $ = id => document.getElementById(id);
 $('ver').textContent = 'v' + VERSION;
@@ -145,12 +145,11 @@ function show(name) {
   for (const s of ['title', 'shoot', 'result']) $(s).hidden = s !== name;
 }
 function resetSanta() {
-  st.w = W * HOME.w; st.flip = false; st.x = W * HOME.x; clampSanta(true);
+  st.w = W * HOME.w; st.flip = false; st.x = W * HOME.x; st.y = H * HOME.y; clampSanta();
 }
 // 足は写真の下で切れているので、切れ目が見えないよう、いつも下の端につくか、はみ出すようにする
-function clampSanta(toBottom) {
+function clampSanta() {
   const h = st.w * RATIO;
-  if (toBottom) st.y = H - h;
   st.y = Math.min(H - h * .3, Math.max(H - h, st.y));
   st.x = Math.min(W - st.w * .25, Math.max(-st.w * .75, st.x));
 }
