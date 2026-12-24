@@ -2,12 +2,24 @@
 
 iPhone向けゲーム開発の練習用リポジトリです。今は5つのゲームが入っています。
 
+- 🎅 **しうっちゃんサンタと写真を撮ろう!**(ゲームではないWebページ): `santa/` フォルダ。公開ページは https://grillpop.github.io/game-test/santa/
 - 🖼 **yellow gang 2026 LIVE FLYER MUSEUM**(ゲームではないWebページ。オーナーのバンドのフライヤー展示): `museum/` フォルダ。公開ページは https://grillpop.github.io/game-test/museum/
 - 🎸 **バンドのプレイリストゲーム**(いちばん新しい。バンドの販促用): `band/` フォルダ。公開ページは https://grillpop.github.io/game-test/band/
 - ❄️ **雪原開拓(仮)**(いちばん新しいゲーム): `snowfield/` フォルダ。公開ページは https://grillpop.github.io/game-test/snowfield/
 - 🧟 **ZOMBIE DISMANTLER(ゾンビ解体工場)**(寄り道で作った新しいゲーム): `zombie/` フォルダ。公開ページは https://grillpop.github.io/game-test/zombie/
 - 🐤 **ひよこ100万羽**(新しく作っているゲーム): `hiyoko/` フォルダ。公開ページは https://grillpop.github.io/game-test/hiyoko/
 - ⛺ **雪のキャンプ**: ルートの `index.html`(と保管用の `snow-camp-v1/`)。下の「今のゲーム「雪のキャンプ」」を参照。
+
+## しうっちゃんサンタと写真を撮ろう!(`santa/index.html`)
+
+- オーナーの案: リンクを開いてカメラを許可すると、切り抜いたサンタ姿のオーナー(しうっちゃん)といっしょに写真が撮れるページ。
+- 1ファイルの HTML + canvas 2D。ライブラリなし。写真はスマホの中だけで作り、どこにも送らない(ページにもそう書いてあるので、送る機能を足すときは文も直す)。
+- 流れ: タイトル → カメラ(3・2・1)→ できあがり(共有シートか長押しで保存)。カメラが使えないときは「写真を選ぶ」で合成できる。写真は 1080×1440(`W`・`H`)。内側のカメラは鏡の向きのまま保存する。
+- サンタは撮る人の手前に描く。指で移動・2本指で大きさ・左右の向き。最初の位置は `HOME`(左に寄せて、右側に撮る人の顔が入る)。足が切れているので、下の端より上には浮かせない(`clampSanta`)。
+- フレームは 雪・白フチ・なし(`FRAMES`)。「Merry Christmas 2026」の年は、`draw` の中の `lettering` に書いてある。
+- LINE の中でカメラが使えないときは `?openExternalBrowser=1` でふつうのブラウザを開くボタンを出す。LINE で配るときは最初からこれを付けたリンクにするとよい。
+- 素材: `santa.webp`(透明の切り抜き。首のうしろと指のすき間に残った背景は消した)・`og.jpg`(リンクの画像)・`font1.woff2`(Mochiy Pop One)・`font2.woff2`(Pacifico)。フォントは使う文字だけに減らしてあるので、題名や英語の文字を変えたら作り直す。
+- 版の番号は `VERSION`(右上)。自動テスト用に `window.__santa`。
 
 ## yellow gang 2026 LIVE FLYER MUSEUM(`museum/index.html`)
 
@@ -249,6 +261,7 @@ iPhone向けゲーム開発の練習用リポジトリです。今は5つのゲ�
 - `vendor/three.module.min.js`: 3D表示に使うライブラリ Three.js (r170) です。CDNを使わず、リポジトリに入れています。
 - `vendor/three.LICENSE`: Three.js のライセンス(MIT)です。消さないでください。
 - `snow-camp-v1/`: 第1版の保管用コピー(`index.html` と `vendor/`)。変更しないでください。
+- `santa/index.html`: サンタと写真を撮るページ(1ファイル。ライブラリなし)。
 - `museum/index.html`: yellow gang のフライヤーのミュージアム(1ファイル。Three.js は `museum/vendor/` のコピーを使う)。フライヤーの画像は `museum/flyers/`、壁の写真は `museum/photos/`。
 - `band/index.html`: バンドのプレイリストゲーム(1ファイル。ライブラリなし)。
 - `snowfield/index.html`: 雪原開拓(仮)(1ファイル。Three.js はルートの `vendor/` を使う)。
